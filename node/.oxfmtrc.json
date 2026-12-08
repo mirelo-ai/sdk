@@ -1,0 +1,28 @@
+{
+  "useTabs": false,
+  "tabWidth": 2,
+  "singleQuote": false,
+  "experimentalSortImports": {
+    "groups": [
+      "builtin",
+      "external",
+      "internal",
+      [
+        "parent",
+        "sibling",
+        "index"
+      ]
+    ],
+    "internalPattern": [
+      "@/",
+      "~/"
+    ],
+    "newlinesBetween": true,
+    "ignoreCase": true
+  },
+  "ignorePatterns": [
+    "**/node_modules",
+    "**/dist",
+    ".oxfmtrc.json"
+  ]
+}

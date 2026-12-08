@@ -27,14 +27,16 @@
     "lint:fix": "oxlint --tsconfig tsconfig.json --fix .",
     "lint:ci": "oxlint --tsconfig tsconfig.json --max-warnings=0 .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
-    "test": "bunx vitest run",
-    "test:watch": "bunx vitest watch",
+    "test": "vitest run",
+    "test:watch": "vitest watch",
     "oxfmt:check": "oxfmt --check .",
     "oxfmt:fix": "oxfmt --write .",
-    "verify": "bun run lint:ci && bun run typecheck && bun run test && bun run oxfmt:check"
+    "verify": "npm run lint:ci && npm run typecheck && npm run test && npm run oxfmt:check"
   },
   "devDependencies": {
-    "@types/node": "^26.5.0",
+    "@types/node": "^26.6.11",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
     "typescript": "^5.9.3",
     "vitest": "^5.0.3"
   }

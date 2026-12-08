@@ -92,7 +92,6 @@ export class MireloClient {
     );
     this.extend = new Collection(this._config, "/v3/extend/edits", buildExtendBody);
     this.inpaint = new Collection(this._config, "/v3/inpaint/edits", buildInpaintBody);
-
   }
 
   /**
