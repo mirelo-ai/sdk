@@ -54,16 +54,35 @@ try {
 ## Quick start — Python
 
 ```python
-from mirelo import MireloClient, Video, MireloError
+import uuid
+
+from mirelo import Media, MireloClient, MireloError, VideoInput, VideoToSfxParams
 
 with MireloClient("sk-your-key") as client:
-    video = Video.from_url("https://example.com/clip.mp4")
-    req = client.video_to_sfx(video, duration_ms=5000)
+    params = VideoToSfxParams(
+        model="sfx-1.6",  # required; client.models() lists what is available
+        duration_ms=4000,
+        num_variants=2,
+        input=VideoInput(video=Media.from_url("https://example.com/clip.mp4")),
+    )
 
     try:
-        job = req.submit_job()
-        result = job.wait()
-        print(result.result_urls)
+        # What it costs, whether the account can fund it, and how long it should take.
+        quote = client.video_to_sfx.preflight(params)
+        print(quote.credits, quote.estimated_ms)
+
+        # Pass an idempotency key so a retried create cannot start, or charge for, a second job.
+        handle = client.video_to_sfx.create(params, idempotency_key=str(uuid.uuid4()))
+
+        job = handle.wait(on_poll=lambda j, meta: print(j.status, j.progress))
+
+        for output in job.result.outputs if job.result else []:
+            for variant in output.variants:
+                if variant.status != "succeeded":
+                    continue  # a failed variant has files=None
+                audio = variant.files.audio if variant.files else None
+                if audio:
+                    print(audio.url, audio.format, audio.sample_rate, audio.duration_ms)
     except MireloError as e:
         print(f"{e.code} ({e.http_status}): {e.message}")
 ```

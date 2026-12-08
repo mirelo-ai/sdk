@@ -1,16 +1,19 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "mirelo-sdk"
-version = "1.0.4"
+dynamic = ["version"]
 description = "Official Mirelo API SDK"
 requires-python = ">=3.11"
 dependencies = ["httpx>=0.27"]
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Mirelo AI GmbH", email = "info@mirelo.ai" }]
 readme = "README.md"
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
 
 [project.urls]
 Homepage = "https://mirelo.ai"
@@ -18,3 +21,12 @@ Repository = "https://github.com/mirelo-ai/sdk"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "mirelo._version.__version__" }
+
+[tool.setuptools.package-data]
+mirelo = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
