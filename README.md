@@ -14,21 +14,36 @@ Get an API key at [mirelo.ai](https://mirelo.ai).
 ## Quick start — Node.js
 
 ```typescript
-import { MireloClient, Video, MireloError } from "@mirelo/sdk";
+import { MireloClient, Media, MireloError } from "@mirelo/sdk";
 
 const client = new MireloClient("sk-your-key");
 
-// Generate sound effects from a video URL
-const video = Video.fromUrl("https://example.com/clip.mp4");
-const req = client.videoToSfx(video, { durationMs: 5000 });
+const params = {
+  model: "sfx-1.6", // required; GET /v3/models lists what is available
+  durationMs: 4000,
+  numVariants: 2,
+  input: { video: Media.fromUrl("https://example.com/clip.mp4") },
+};
 
 try {
-  const cost = await req.preflight();
-  console.log(`${cost.credits} credits, ~${cost.estimatedMs}ms`);
+  // What it costs, whether the account can fund it, and how long it should take.
+  const quote = await client.videoToSfx.preflight(params);
+  console.log(quote.credits, quote.estimatedMs);
 
-  const job = await req.submitJob();
-  const result = await job.wait();
-  console.log(result.resultUrls);
+  // Pass an idempotency key so a retried create cannot start — or charge for — a second job.
+  const handle = await client.videoToSfx.create(params, {
+    idempotencyKey: crypto.randomUUID(),
+  });
+
+  const job = await handle.wait({ onPoll: (j) => console.log(j.status, j.progress) });
+
+  for (const output of job.result?.outputs ?? []) {
+    for (const variant of output.variants) {
+      if (variant.status !== "succeeded") continue; // a failed variant has files: null
+      const audio = variant.files?.audio;
+      if (audio) console.log(audio.url, audio.format, audio.sampleRate, audio.durationMs);
+    }
+  }
 } catch (e) {
   if (e instanceof MireloError) {
     console.error(`${e.code} (${e.httpStatus}): ${e.message}`);
@@ -67,7 +82,7 @@ with MireloClient("sk-your-key") as client:
 
 - Full Node.js SDK docs: [node/README.md](node/README.md)
 - Full Python SDK docs: [python/README.md](python/README.md)
-- API reference: [mirelo.ai/docs](https://mirelo.ai/docs)
+- API reference: [api.mirelo.ai/docs](https://api.mirelo.ai/docs)
 
 ## License
 

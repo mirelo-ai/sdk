@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "./tsconfig.json",
+  // The tests run under Node and may use its APIs. The package itself must not, because it also
+  // runs in Adobe UXP, so the base config loads no ambient types and leaves the tests out.
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "exclude": ["node_modules"]
+}

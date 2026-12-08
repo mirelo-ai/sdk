@@ -1,6 +1,6 @@
 {
   "name": "@mirelo/sdk",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "description": "Official Mirelo API SDK",
   "homepage": "https://mirelo.ai",
   "license": "MIT",
@@ -26,12 +26,16 @@
     "lint": "oxlint --tsconfig tsconfig.json .",
     "lint:fix": "oxlint --tsconfig tsconfig.json --fix .",
     "lint:ci": "oxlint --tsconfig tsconfig.json --max-warnings=0 .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
+    "test": "bunx vitest run",
+    "test:watch": "bunx vitest watch",
     "oxfmt:check": "oxfmt --check .",
     "oxfmt:fix": "oxfmt --write .",
-    "static-analysis": "bun run lint:ci && bun run typecheck && bun run oxfmt:check"
+    "verify": "bun run lint:ci && bun run typecheck && bun run test && bun run oxfmt:check"
   },
   "devDependencies": {
-    "typescript": "^5.9.3"
+    "@types/node": "^26.5.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.3"
   }
 }

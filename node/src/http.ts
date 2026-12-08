@@ -1,4 +1,4 @@
-import { MireloError } from "./types.js";
+import { mapCreditRecovery, MireloError } from "./types.js";
 
 export interface HttpConfig {
   apiKey: string;
@@ -13,18 +13,32 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function parseErrorResponse(response: Response): Promise<MireloError> {
+async function parseErrorResponse(response: Response, url: string): Promise<MireloError> {
   let code = "server_error";
-  let message = response.statusText;
+  let message = response.statusText || "Request failed";
+  let recovery;
   try {
     const data = (await response.json()) as Record<string, unknown>;
     const err = data["error"] as Record<string, unknown> | undefined;
     code = (err?.["code"] as string | undefined) ?? code;
     message = (err?.["message"] as string | undefined) ?? message;
+    recovery = mapCreditRecovery(err);
   } catch {
     // ignore JSON parse failure
   }
-  return new MireloError(message, code, response.status);
+  // Capture the request path as a structured field so callers can attach
+  // diagnostics without having to instrument every call site. Kept off the
+  // `message` so user-facing toasts that propagate `error.message` don't
+  // leak internal paths. Only the path is recorded — never the full URL —
+  // so signed S3 query params can't leak.
+  const path = (() => {
+    try {
+      return new URL(url).pathname;
+    } catch {
+      return url;
+    }
+  })();
+  return new MireloError(message, code, response.status, path, recovery);
 }
 
 function classifyCaughtError(e: unknown): MireloError | null {
@@ -72,7 +86,7 @@ export async function httpRequest<T>(
       clearTimeout(timeoutId);
 
       if (!response.ok) {
-        const err = await parseErrorResponse(response);
+        const err = await parseErrorResponse(response, url);
         // never retry 4xx — caller made a bad request
         if (response.status >= 400 && response.status < 500) throw err;
         lastError = err;
@@ -95,43 +109,4 @@ export async function httpRequest<T>(
   }
 
   throw lastError;
-}
-
-export async function putBytes(
-  url: string,
-  bytes: Uint8Array,
-  contentType: string,
-  timeoutMs: number,
-): Promise<void> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const response = await fetch(url, {
-      method: "PUT",
-      headers: { "Content-Type": contentType },
-      // Cast needed: TypeScript's Uint8Array<ArrayBufferLike> doesn't satisfy
-      // BlobPart when the buffer might be a SharedArrayBuffer, but at runtime
-      // this is always safe since Video.fromBytes only accepts plain Uint8Arrays.
-      body: new Blob([bytes as unknown as ArrayBuffer], { type: contentType }),
-      signal: controller.signal,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (!response.ok) {
-      throw new MireloError(
-        `Upload failed: ${response.statusText}`,
-        "upload_failed",
-        response.status,
-      );
-    }
-  } catch (e) {
-    clearTimeout(timeoutId);
-    if (e instanceof MireloError) throw e;
-    if (e instanceof DOMException && e.name === "AbortError") {
-      throw new MireloError("Upload timed out", "timeout", 408);
-    }
-    throw new MireloError(e instanceof Error ? e.message : "Upload failed", "upload_failed", 0);
-  }
 }
