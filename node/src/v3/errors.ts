@@ -22,6 +22,8 @@ export interface ResponseErrorInit {
   rateLimit?: RateLimit;
   concurrency?: Concurrency;
   creditRecoveryRaw?: unknown;
+  /** The failure underneath: for a request that never got a response, the runtime's own error. */
+  cause?: unknown;
 }
 
 export class MireloResponseError extends MireloError {
@@ -50,7 +52,8 @@ export class MireloResponseError extends MireloError {
    *
    * A media upload is the exception. When storage refuses it with a 5xx (a temporary failure
    * that may or may not have written anything) or a 400 `RequestTimeout` / `IncompleteBody`
-   * (the bytes did not all arrive), the SDK sends the same signed form again a couple of times
+   * (the bytes did not all arrive), or the connection fails before storage answers, the SDK
+   * sends the same signed form again a couple of times
    * before giving up, whatever `retries` says, because replaying it can only overwrite the one
    * key the ticket names. On an upload failure, `true` means a fresh upload may help: trying
    * again mints a new ticket and sends the whole file. It does not mean the resends ran: a
@@ -70,6 +73,13 @@ export class MireloResponseError extends MireloError {
   /** Present on `concurrency_limit_reached`, where `current` is the count that refused you. */
   readonly concurrency: Concurrency | undefined;
 
+  /**
+   * For a request that never got a response, the runtime's own failure: undici's
+   * `TypeError: fetch failed` with the reason (`ENOTFOUND`, a certificate code…) on its own
+   * `cause`. Declared here too for runtimes whose `Error` type has no `cause`.
+   */
+  declare readonly cause?: unknown;
+
   constructor(init: ResponseErrorInit) {
     super(
       init.message,
@@ -85,6 +95,7 @@ export class MireloResponseError extends MireloError {
     this.retryAfterSeconds = init.retryAfterSeconds;
     this.rateLimit = init.rateLimit;
     this.concurrency = init.concurrency;
+    if (init.cause !== undefined) this.cause = init.cause;
   }
 }
 

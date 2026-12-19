@@ -187,6 +187,27 @@ describe("models", () => {
   });
 });
 
+describe("reportOutcome", () => {
+  test("posts the heard parts, the kept take and the replaced job to the collection's outcomes", async () => {
+    const recorded = installFetchMock([
+      () => json(200, { object: "generation_outcome", recorded: true }),
+    ]);
+    const result = await client().videoToSfx.reportOutcome("job_1", {
+      takes: [{ index: 1, heard: [{ startMs: 0, endMs: 1500 }] }],
+      keptIndex: 1,
+      previousJobId: "job_0",
+    });
+    expect(result).toEqual({ recorded: true });
+    expect(recorded[0]?.method).toBe("POST");
+    expect(recorded[0]?.url).toBe("https://api.test/v3/video-to-sfx/outcomes/job_1");
+    expect(JSON.parse(String(recorded[0]?.body))).toEqual({
+      takes: [{ index: 1, heard: [{ start_ms: 0, end_ms: 1500 }] }],
+      kept_index: 1,
+      previous_generation_id: "job_0",
+    });
+  });
+});
+
 describe("create", () => {
   test("posts to the collection path and returns a handle over the job", async () => {
     const recorded = installFetchMock([

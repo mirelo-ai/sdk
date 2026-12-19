@@ -123,13 +123,13 @@ describe("controls move the band", () => {
         "video-to-sfx": {
           duration_ms: { min: 1000, max: 600_000 },
           channel_layouts: ["mono", "stereo"],
-          credits_per_second_with_stereo: 25,
+          credits_per_second_with_stereo: 20,
         },
       },
     });
     expect(
       resolveOperationBounds(model, "video-to-sfx", { channelLayout: "stereo" })?.creditsPerSecond,
-    ).toBe(25);
+    ).toBe(20);
     expect(
       resolveOperationBounds(model, "video-to-sfx", { channelLayout: "mono" })?.creditsPerSecond,
     ).toBe(10);
@@ -149,13 +149,13 @@ describe("controls move the band", () => {
           duration_ms: { min: 1000, max: 600_000, max_with_stereo: 10_000 },
           channel_layouts: ["mono", "stereo"],
           default_channel_layout: "stereo",
-          credits_per_second_with_stereo: 25,
+          credits_per_second_with_stereo: 20,
         },
       },
     });
     const omitted = resolveOperationBounds(model, "video-to-sfx");
     expect(omitted?.newAudioMs).toEqual({ minMs: 1000, maxMs: 10_000 });
-    expect(omitted?.creditsPerSecond).toBe(25);
+    expect(omitted?.creditsPerSecond).toBe(20);
     // Naming mono still gets mono.
     const mono = resolveOperationBounds(model, "video-to-sfx", { channelLayout: "mono" });
     expect(mono?.newAudioMs).toEqual({ minMs: 1000, maxMs: 600_000 });

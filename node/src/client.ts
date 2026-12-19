@@ -14,7 +14,7 @@
 
 import type { HttpConfig } from "./http.js";
 import { getAccount, getModel, listModels } from "./v3/account.js";
-import { Collection } from "./v3/collection.js";
+import { Collection, SfxCollection } from "./v3/collection.js";
 import { createAssetTicket } from "./v3/media.js";
 import {
   buildExtendBody,
@@ -28,6 +28,14 @@ import {
 } from "./v3/requests.js";
 import type { Account, AssetTicket, Model } from "./v3/types.js";
 import { SDK_VERSION } from "./version.js";
+
+/**
+ * Where requests go when the caller names no host.
+ *
+ * An installed version keeps calling this host until its user upgrades, so the host has to go on
+ * serving the API for as long as any version that names it is in use.
+ */
+const DEFAULT_HOST = "api.mirelo.dev";
 
 /**
  * What the SDK calls itself in `x-client` when the caller names no client of its own.
@@ -45,9 +53,9 @@ function withDefaultClient(headers: Record<string, string> = {}): Record<string,
 }
 
 export interface MireloClientOptions {
-  /** Override the full base URL (e.g. "https://api.mirelo.ai"). Takes precedence over `host`. */
+  /** Override the full base URL (e.g. "https://api.mirelo.dev"). Takes precedence over `host`. */
   baseUrl?: string;
-  /** Override just the hostname (e.g. "api.mirelo.ai"). Ignored when `baseUrl` is set. */
+  /** Override just the hostname (e.g. "api.mirelo.dev"). Ignored when `baseUrl` is set. */
   host?: string;
   timeoutMs?: number;
   retries?: number;
@@ -63,16 +71,16 @@ export class MireloClient {
   private readonly _config: HttpConfig;
 
   /** SFX from a prompt. */
-  readonly textToSfx: Collection<TextToSfxParams>;
+  readonly textToSfx: SfxCollection<TextToSfxParams>;
   /** SFX from a clip, `preserveSpeech` and separated stems included. */
-  readonly videoToSfx: Collection<VideoToSfxParams>;
+  readonly videoToSfx: SfxCollection<VideoToSfxParams>;
   /** More audio after your own, optionally following a clip. */
   readonly extend: Collection<ExtendParams>;
   /** A section of your audio replaced, the rest returned untouched. */
   readonly inpaint: Collection<InpaintParams>;
 
   constructor(apiKey: string, options: MireloClientOptions = {}) {
-    const baseUrl = options.baseUrl ?? `https://${options.host ?? "api.mirelo.ai"}`;
+    const baseUrl = options.baseUrl ?? `https://${options.host ?? DEFAULT_HOST}`;
     this._config = {
       apiKey,
       baseUrl,
@@ -82,10 +90,10 @@ export class MireloClient {
       extraHeaders: withDefaultClient(options.extraHeaders),
     };
 
-    this.textToSfx = new Collection(this._config, "/v3/text-to-sfx/generations", (_c, params) =>
+    this.textToSfx = new SfxCollection(this._config, "/v3/text-to-sfx/generations", (_c, params) =>
       Promise.resolve(buildTextToSfxBody(params)),
     );
-    this.videoToSfx = new Collection(
+    this.videoToSfx = new SfxCollection(
       this._config,
       "/v3/video-to-sfx/generations",
       buildVideoToSfxBody,

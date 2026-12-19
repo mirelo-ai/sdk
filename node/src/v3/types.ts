@@ -197,6 +197,13 @@ export interface Variant {
    * could not be put onto the clip, so read whichever is present.
    */
   files: { audio?: AudioFile; video?: VideoFile } | null;
+  /**
+   * Where this variant's file is audible on the source video, in order. A sound separated from a
+   * mix comes back as long as the clip and silent wherever it does not play: place it as one clip
+   * per span, each cut from this same file. Empty when the file is silent throughout. Null when
+   * the output is not a separated sound.
+   */
+  audibleSpans: { startMs: number; endMs: number }[] | null;
 }
 
 /** Everything about an output that is knowable before any audio exists. */

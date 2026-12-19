@@ -201,6 +201,9 @@ function classifyTransportError(e: unknown, url: string): MireloResponseError | 
       httpStatus: 0,
       path: pathOf(url),
       retryable: true,
+      // The runtime hangs why on it (a DNS failure, a refused connection, a certificate), which
+      // the message alone ("fetch failed") does not say.
+      cause: e,
     });
   }
   return null;
@@ -543,9 +546,10 @@ function storageRefusal(
 }
 
 /**
- * One POST of the form. Resolves to nothing once storage has it, or to the refusal storage
- * answered with, `retryable` when a resend can help. A transport failure or the caller's
- * cancellation rejects instead, since neither is a refusal to resend.
+ * One POST of the form. Resolves to nothing once storage has it, or to the failure a resend may
+ * fix: a refusal storage answered with (`retryable` when a resend can help), or a connection
+ * that failed before any answer, which is `retryable`. The deadline running out or the caller's
+ * cancellation rejects instead, since a resend can fix neither.
  */
 async function postUploadForm(
   url: string,
@@ -578,8 +582,11 @@ async function postUploadForm(
     // retryable timeout invites a client to send the whole file again.
     if (options.signal?.aborted) throw abortedError("Media upload aborted", url);
     const classified = classifyTransportError(e, url);
-    if (classified !== null) throw classified;
-    throw e;
+    if (classified === null) throw e;
+    // A connection that dropped or never opened: the same signed form can simply go again. Our
+    // own deadline firing is a timeout instead, and leaves no time for a resend.
+    if (e instanceof TypeError) return classified;
+    throw classified;
   } finally {
     linked.release();
   }
@@ -596,7 +603,8 @@ async function postUploadForm(
  * times. `timeoutMs` is one deadline for all of them, counted from the first attempt: the first
  * keeps the whole allowance, a resend gets what is left, and none starts when its pause would
  * reach the deadline. So a refusal that arrives late ends the upload instead of starting another
- * full transfer. A transport failure is not resent: it ends the upload as it did before.
+ * full transfer. A connection that fails before storage answers is resent the same way: a reset
+ * or a dropped network is often gone a second later.
  */
 export async function uploadToAssetTicket(
   ticket: { uploadUrl: string; fields: Record<string, string>; maxBytes: number },

@@ -1,12 +1,12 @@
 # mirelo
 
-Official JavaScript/TypeScript SDK for the [Mirelo](https://mirelo.ai) API.
+Official JavaScript/TypeScript SDK for the [Mirelo](https://mirelo.dev) API.
 
 One function per feature. Every generation is a collection on the client — `client.textToSfx`, `client.extend` — with the same three verbs, and which API version answers a feature is the SDK's business rather than yours.
 
 Works in any environment that supports `fetch` and `Uint8Array`: Node.js, browsers, Adobe UXP, Deno, Bun, and more — no Node.js-specific APIs are used.
 
-**API reference:** [api.mirelo.ai/docs](https://api.mirelo.ai/docs)
+**API reference:** [mirelo.dev/api-docs](https://mirelo.dev/api-docs)
 
 ## Installation
 
@@ -60,12 +60,14 @@ try {
 
 ```typescript
 const client = new MireloClient("sk-your-key", {
-  host: "api.mirelo.ai", // default
+  host: "api.mirelo.dev", // default
   timeoutMs: 600_000, // default: 10 minutes, applied to every request
   retries: 3, // default: 0 (disabled); only retries non-4xx API errors (media uploads: see Media)
   backoffMs: 1_000, // base for exponential backoff: backoffMs * 2^attempt
 });
 ```
+
+Versions up to 2.0.0 call `api.mirelo.ai` by default; on those, pass `host: "api.mirelo.dev"`. It is the same API, with the same accounts, API keys and jobs. If your network or app only allows listed hosts, add `api.mirelo.dev`.
 
 ### Usage telemetry
 
@@ -154,6 +156,20 @@ What `wait()` does throw is this client running out of patience: `timeout` when 
 
 Both `create` and `get` accept `waitSeconds`, which holds the request open server-side while the job runs, so a short job comes back finished on the same round trip. The API publishes the range it accepts and rejects anything outside it rather than clamping.
 
+### Reporting which take was kept
+
+When your app shows the takes to a person, tell Mirelo which ones they heard and which one they kept. It is how Mirelo learns which takes people prefer.
+
+```typescript
+await client.videoToSfx.reportOutcome(job.id, {
+  takes: [{ index: 0, heard: [{ startMs: 0, endMs: 2400 }] }],
+  keptIndex: 0, // placed, inserted or downloaded
+  previousJobId, // the job this one replaced, if they regenerated
+});
+```
+
+Send everything heard so far each time; a part sent twice counts once. `textToSfx` takes the same report.
+
 ### Media
 
 One class for audio and video, since the API references both the same way.
@@ -168,12 +184,13 @@ Media.fromAssetId("asset-id"); // an upload you handled yourself
 
 An empty file is refused before anything is sent. When storage refuses the upload, the error message carries its error code (`Upload failed: 400 RequestTimeout`).
 
-Some refusals are resent with the same signed form, up to twice, whatever the client's `retries` option says (so also with `retries: 0`):
+Some failures are resent with the same signed form, up to twice, whatever the client's `retries` option says (so also with `retries: 0`):
 
 - `RequestTimeout` and `IncompleteBody`: the bytes did not all arrive.
 - A storage 5xx: a temporary failure, and whether anything was written is unknown.
+- A connection that failed before storage answered (`temporarily_unavailable`, `httpStatus` 0). The error keeps the runtime's own failure as its `cause`.
 
-Replaying the same form is what makes this safe: it names one key, so a resend can only overwrite what a refused attempt may have left, and nothing reads the asset before the upload succeeds. All attempts share the client's `timeoutMs`, counted from the first, so a refusal that arrives late ends the upload rather than starting another full transfer. Network failures and every other refusal are not resent. On an upload failure, `retryable: true` means a fresh upload may help: trying again yourself mints a new ticket and sends the whole file. It does not mean the resends ran, since a refusal that arrives too close to the deadline, or the SDK's own timeout, sets it before any resend.
+Replaying the same form is what makes this safe: it names one key, so a resend can only overwrite what a refused attempt may have left, and nothing reads the asset before the upload succeeds. All attempts share the client's `timeoutMs`, counted from the first, so a refusal that arrives late ends the upload rather than starting another full transfer. Every other refusal is not resent. On an upload failure, `retryable: true` means a fresh upload may help: trying again yourself mints a new ticket and sends the whole file. It does not mean the resends ran, since a refusal that arrives too close to the deadline, or the SDK's own timeout, sets it before any resend.
 
 ### Models
 

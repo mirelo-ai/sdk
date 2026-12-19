@@ -50,10 +50,16 @@ interface VideoFileWire {
   duration_ms: number;
 }
 
+interface SpanWire {
+  start_ms: number;
+  end_ms: number;
+}
+
 interface VariantWire {
   index: number;
   status: string;
   files: { audio?: AudioFileWire; video?: VideoFileWire } | null;
+  audible_spans?: SpanWire[];
 }
 
 interface PlannedOutputWire {
@@ -228,6 +234,9 @@ function mapVariant(raw: VariantWire): Variant {
             ...optional("audio", raw.files.audio && mapAudioFile(raw.files.audio)),
             ...optional("video", raw.files.video && mapVideoFile(raw.files.video)),
           },
+    // Absent from a server that predates it, which measured nothing.
+    audibleSpans:
+      raw.audible_spans?.map((span) => ({ startMs: span.start_ms, endMs: span.end_ms })) ?? null,
   };
 }
 

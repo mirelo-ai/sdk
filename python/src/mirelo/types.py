@@ -213,6 +213,13 @@ class VariantFiles:
     video: VideoFile | None = None
 
 @dataclass(frozen=True)
+class Span:
+    """A stretch of the source video, in milliseconds from its start."""
+
+    start_ms: int
+    end_ms: int
+
+@dataclass(frozen=True)
 class Variant:
     index: int
     status: Literal["succeeded", "failed"] | str
@@ -222,6 +229,13 @@ class Variant:
     """
     files: VariantFiles | None
     """None when ``status`` is ``failed``: a failed variant has no files rather than empty ones."""
+    audible_spans: list[Span] | None = None
+    """
+    Where this variant's file is audible on the source video, in order. A sound separated from a
+    mix comes back as long as the clip and silent wherever it does not play: place it as one clip
+    per span, each cut from this same file. Empty when the file is silent throughout. None when the
+    output is not a separated sound.
+    """
 
 @dataclass(frozen=True, kw_only=True)
 class PlannedOutput:

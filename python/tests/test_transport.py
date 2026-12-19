@@ -89,7 +89,7 @@ def test_host_and_base_url_choose_where_requests_go():
     assert seen == [
         "https://api.example.org/v3/me",
         "http://localhost:9/v3/me",
-        "https://api.mirelo.ai/v3/me",
+        "https://api.mirelo.dev/v3/me",
     ]
 
 # ---------------------------------------------------------------------------

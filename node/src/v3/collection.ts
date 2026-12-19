@@ -23,8 +23,8 @@ export interface CreateOptions extends PollOptions {
 }
 
 export class Collection<TParams> {
-  private readonly _config: HttpConfig;
-  private readonly _path: string;
+  protected readonly _config: HttpConfig;
+  protected readonly _path: string;
   private readonly _buildBody: (
     config: HttpConfig,
     params: TParams,
@@ -101,5 +101,59 @@ export class Collection<TParams> {
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     });
     return new JobHandle(this._config, this._path, mapJob(data), meta);
+  }
+}
+
+/** A part of a take that played, in milliseconds from the start of the take. */
+export interface HeardRange {
+  startMs: number;
+  endMs: number;
+}
+
+/** What a person did with a generation's takes, for {@link SfxCollection.reportOutcome}. */
+export interface TakeOutcome {
+  /**
+   * The takes they listened to, by the variant's `index`, with the parts that played. A part
+   * sent twice counts once, so send everything heard so far each time. A take left out counts as
+   * not heard.
+   */
+  takes?: { index: number; heard: HeardRange[] }[];
+  /** The variant they kept: placed on a timeline, inserted or downloaded. */
+  keptIndex?: number;
+  /** The job this one replaced, when they regenerated or changed the prompt. */
+  previousJobId?: string;
+}
+
+/** An SFX collection, whose jobs can also report which takes a person heard and kept. */
+export class SfxCollection<TParams> extends Collection<TParams> {
+  /**
+   * Report which of a job's takes your user heard and which one they kept. Mirelo uses it to
+   * learn which takes people prefer. Send it again as they listen more or keep another take; the
+   * latest kept take wins. `recorded` is false when the job's results are not stored yet (the
+   * report is kept and lands once they are, so there is no need to send it again), or when the job
+   * was made with an organization key.
+   */
+  async reportOutcome(
+    jobId: string,
+    outcome: TakeOutcome,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<{ recorded: boolean }> {
+    const { data } = await v3Request<{ recorded: boolean }>(this._config, {
+      method: "POST",
+      path: `${this._path.replace(/\/generations$/, "/outcomes")}/${encodeURIComponent(jobId)}`,
+      body: {
+        takes: (outcome.takes ?? []).map((take) => ({
+          index: take.index,
+          heard: take.heard.map((range) => ({ start_ms: range.startMs, end_ms: range.endMs })),
+        })),
+        ...(outcome.keptIndex === undefined ? {} : { kept_index: outcome.keptIndex }),
+        ...(outcome.previousJobId === undefined
+          ? {}
+          : { previous_generation_id: outcome.previousJobId }),
+      },
+      repeatable: true,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    });
+    return { recorded: data.recorded };
   }
 }

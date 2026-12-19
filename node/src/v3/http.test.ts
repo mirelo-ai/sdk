@@ -746,18 +746,37 @@ describe("uploadToAssetTicket when storage refuses", () => {
     expect(error?.retryable).toBe(false);
   });
 
-  test("does not resend after a transport failure", async () => {
+  test("sends the same form again after the connection fails and succeeds", async () => {
+    const recorded = installFetchMock([
+      () => {
+        throw new TypeError("fetch failed");
+      },
+      stored,
+    ]);
+    expect(await uploadOnFakeTime(new Uint8Array([1, 2, 3]))).toBeNull();
+    expect(recorded).toHaveLength(2);
+    expect(recorded[1]?.body).toEqual(recorded[0]?.body);
+  });
+
+  test("stops resending a connection that keeps failing and keeps why", async () => {
+    const reason = Object.assign(new Error("getaddrinfo ENOTFOUND s3.test"), {
+      code: "ENOTFOUND",
+    });
     let calls = 0;
     vi.stubGlobal(
       "fetch",
       vi.fn((): Promise<Response> => {
         calls++;
-        return Promise.reject(new TypeError("Network request failed"));
+        return Promise.reject(new TypeError("fetch failed", { cause: reason }));
       }),
     );
     const error = await uploadOnFakeTime(new Uint8Array([1]));
-    expect(calls).toBe(1);
+    expect(calls).toBe(3);
     expect(error?.code).toBe("temporarily_unavailable");
+    expect(error?.httpStatus).toBe(0);
+    const transport = error?.cause;
+    expect(transport).toBeInstanceOf(TypeError);
+    expect(transport instanceof TypeError ? transport.cause : undefined).toBe(reason);
   });
 
   /**

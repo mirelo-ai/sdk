@@ -170,6 +170,41 @@ describe("mapJob", () => {
     });
   });
 
+  test("maps where a separated stem's file is audible, and null from a server that measured none", () => {
+    const job = mapJob(
+      jobWire({
+        status: "succeeded",
+        result: {
+          output: {
+            index: 0,
+            type: "sfx",
+            label: "Footsteps",
+            start_ms: 0,
+            end_ms: 10_000,
+            credits: 80,
+            variants_requested: 2,
+            status: "succeeded",
+            gain_db: null,
+            generation_id: null,
+            variants: [
+              {
+                index: 0,
+                status: "succeeded",
+                files: { audio: AUDIO_WIRE },
+                audible_spans: [{ start_ms: 1_000, end_ms: 2_500 }],
+              },
+              { index: 1, status: "succeeded", files: { audio: AUDIO_WIRE } },
+            ],
+          },
+        },
+      }),
+    );
+    expect(job.result?.outputs[0]?.variants.map((variant) => variant.audibleSpans)).toEqual([
+      [{ startMs: 1_000, endMs: 2_500 }],
+      null,
+    ]);
+  });
+
   test("keeps a failed variant's null files, so a missing result stays one check", () => {
     const job = mapJob(
       jobWire({
@@ -205,7 +240,12 @@ describe("mapJob", () => {
     );
     const output = job.result?.outputs[0];
     expect(output?.status).toBe("partially_succeeded");
-    expect(output?.variants[1]).toEqual({ index: 1, status: "failed", files: null });
+    expect(output?.variants[1]).toEqual({
+      index: 1,
+      status: "failed",
+      files: null,
+      audibleSpans: null,
+    });
     // The lengths match even though one variant is unusable, which is why status is the check.
     expect(output?.variants).toHaveLength(output?.variantsRequested ?? 0);
     expect(job.errors[0]).toEqual({
@@ -347,7 +387,7 @@ describe("mapModel", () => {
           controls: ["preserve_speech"],
           channel_layouts: ["mono", "stereo"],
           default_channel_layout: "stereo",
-          credits_per_second_with_stereo: 25,
+          credits_per_second_with_stereo: 20,
         },
         extend: { append_duration_ms: { min: 1000, min_with_loop: 1000, max: 57_000 } },
         inpaint: { region_start_ms: { min: 1000 }, region_width_ms: { min: 1000, max: 8000 } },
@@ -368,7 +408,7 @@ describe("mapModel", () => {
     expect(model.operations["video-to-sfx"]?.durationMs?.maxWithStereo).toBe(10_000);
     expect(model.operations["video-to-sfx"]?.channelLayouts).toEqual(["mono", "stereo"]);
     expect(model.operations["video-to-sfx"]?.defaultChannelLayout).toBe("stereo");
-    expect(model.operations["video-to-sfx"]?.creditsPerSecondWithStereo).toBe(25);
+    expect(model.operations["video-to-sfx"]?.creditsPerSecondWithStereo).toBe(20);
     // A family that publishes no layouts reads as mono only, which the field's absence says.
     expect(model.operations["text-to-sfx"]).not.toHaveProperty("channelLayouts");
     expect(model.operations["text-to-sfx"]).not.toHaveProperty("defaultChannelLayout");

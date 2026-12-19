@@ -10,7 +10,15 @@ import time
 
 import httpx
 import pytest
-from _support import UPLOAD_URL, Recorder, async_client, job_wire, no_sleep, ticket_wire
+from _support import (
+    UPLOAD_URL,
+    Recorder,
+    account_wire,
+    async_client,
+    job_wire,
+    no_sleep,
+    ticket_wire,
+)
 
 import mirelo
 from mirelo import (
@@ -47,6 +55,17 @@ def test_creates_and_waits_for_a_job(monkeypatch):
     assert seen == ["queued", "running", "succeeded"]
     assert recorder.requests[0].headers["Idempotency-Key"] == "k"
     assert recorder.requests[0].headers["x-client"] == f"mirelo-sdk-python/{mirelo.__version__}"
+
+def test_calls_the_default_host_when_the_caller_names_none():
+    recorder = Recorder((200, account_wire()))
+
+    async def go():
+        mock = httpx.MockTransport(recorder)
+        async with mirelo.AsyncMireloClient("sk", _http_transport=mock) as client:
+            await client.me()
+
+    asyncio.run(go())
+    assert str(recorder.requests[0].url) == "https://api.mirelo.dev/v3/me"
 
 def test_concurrent_requests_share_one_upload():
     tickets = 0

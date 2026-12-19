@@ -1,12 +1,12 @@
 # mirelo
 
-Official Python SDK for the [Mirelo](https://mirelo.ai) API.
+Official Python SDK for the [Mirelo](https://mirelo.dev) API.
 
 One collection per feature. Every generation is a collection on the client (`client.text_to_sfx`, `client.extend`) with the same three methods, and which API version answers a feature is the SDK's business rather than yours.
 
 Sync and async clients with the same surface, built on [`httpx`](https://www.python-httpx.org). Python 3.11 or later.
 
-**API reference:** [api.mirelo.ai/docs](https://api.mirelo.ai/docs)
+**API reference:** [mirelo.dev/api-docs](https://mirelo.dev/api-docs)
 
 ## Installation
 
@@ -70,14 +70,16 @@ async with AsyncMireloClient("sk-your-key") as client:
 ```python
 client = MireloClient(
     "sk-your-key",
-    host="api.mirelo.ai",  # default
-    base_url=None,  # the whole base URL, ex: "https://api.mirelo.ai"; wins over host
+    host="api.mirelo.dev",  # default
+    base_url=None,  # the whole base URL, ex: "https://api.mirelo.dev"; wins over host
     timeout_s=600,  # default: 10 minutes
     retries=3,  # default: 0 (off); only retries 5xx and requests that got no answer
     backoff_s=1.0,  # retry n waits backoff_s * 2 ** (n - 1): 1 s, 2 s, 4 s, ...
     extra_headers=None,  # sent on every API request
 )
 ```
+
+Versions up to 2.0.0 call `api.mirelo.ai` by default; on those, pass `host="api.mirelo.dev"`. It is the same API, with the same accounts, API keys and jobs. If your network or app only allows listed hosts, add `api.mirelo.dev`.
 
 On `MireloClient`, `timeout_s` applies to each phase of a request (connecting, sending, and each read) rather than to the request as a whole. On `AsyncMireloClient` it is a hard limit on the whole request.
 

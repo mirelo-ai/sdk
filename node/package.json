@@ -1,8 +1,8 @@
 {
   "name": "@mirelo/sdk",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Official Mirelo API SDK",
-  "homepage": "https://mirelo.ai",
+  "homepage": "https://mirelo.dev",
   "license": "MIT",
   "author": "Mirelo AI GmbH",
   "repository": {
@@ -34,10 +34,10 @@
     "verify": "npm run lint:ci && npm run typecheck && npm run test && npm run oxfmt:check"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "oxfmt": "^0.81.0",
-    "oxlint": "^1.96.0",
-    "typescript": "^5.9.3",
-    "vitest": "^5.0.3"
+    "@types/node": "^26.6.12",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

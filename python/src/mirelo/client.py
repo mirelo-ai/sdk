@@ -18,7 +18,9 @@ from .collection import AsyncCollection, Collection
 from .params import ExtendParams, InpaintParams, TextToSfxParams, VideoToSfxParams
 from .types import Account, AssetTicket, Model
 
-DEFAULT_HOST = "api.mirelo.ai"
+# An installed version keeps calling this host until its user upgrades, so the host has to go on
+# serving the API for as long as any version that names it is in use.
+DEFAULT_HOST = "api.mirelo.dev"
 DEFAULT_TIMEOUT_S = 600.0
 
 TEXT_TO_SFX_PATH = "/v3/text-to-sfx/generations"

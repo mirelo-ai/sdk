@@ -15,6 +15,7 @@ from _support import (
 from mirelo import (
     AudioFile,
     JobError,
+    Span,
     TextInput,
     TextToSfxParams,
     VideoFile,
@@ -67,6 +68,25 @@ def test_a_multi_output_result_keeps_its_order_and_each_outputs_facts():
     files = speech.variants[0].files
     assert files is not None and files.audio is not None
     assert (files.audio.sample_rate, files.audio.channels) == (16000, 1)
+
+def test_a_separated_stems_files_say_where_they_are_audible():
+    output = output_wire(
+        variants_requested=2,
+        variants=[
+            {
+                "index": 0,
+                "status": "succeeded",
+                "files": {"audio": audio_file_wire()},
+                "audible_spans": [{"start_ms": 1000, "end_ms": 2500}],
+            },
+            # From a server that measured nothing.
+            {"index": 1, "status": "succeeded", "files": {"audio": audio_file_wire()}},
+        ],
+    )
+    job = read_job(job_wire("succeeded", result={"output": output}))
+    assert job.result is not None
+    spans = [variant.audible_spans for variant in job.result.outputs[0].variants]
+    assert spans == [[Span(start_ms=1000, end_ms=2500)], None]
 
 def test_a_failed_variant_keeps_its_none_files_and_the_job_its_errors():
     output = output_wire(

@@ -34,6 +34,7 @@ from .types import (
     Output,
     PlannedOutput,
     Preflight,
+    Span,
     Variant,
     VariantFiles,
     VideoFile,
@@ -133,7 +134,9 @@ def _map_variant(raw: Wire) -> Variant:
             audio=_maybe(AudioFile, files.get("audio")),
             video=_maybe(VideoFile, files.get("video")),
         )
-    return _read(Variant, raw, files=mapped)
+    spans = raw.get("audible_spans")
+    audible = None if spans is None else [_read(Span, span) for span in spans]
+    return _read(Variant, raw, files=mapped, audible_spans=audible)
 
 def _map_output(raw: Wire) -> Output:
     return _read(Output, raw, variants=[_map_variant(v) for v in raw["variants"]])

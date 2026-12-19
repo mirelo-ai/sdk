@@ -1,4 +1,5 @@
 import { mapCreditRecovery, MireloError } from "./types.js";
+import { sleepUnlessAborted } from "./v3/http.js";
 
 export interface HttpConfig {
   apiKey: string;
@@ -9,8 +10,9 @@ export interface HttpConfig {
   extraHeaders?: Record<string, string>;
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/** The caller stopped the request. The same code a job wait uses when it stops. */
+function abortedError(): MireloError {
+  return new MireloError("Request aborted", "aborted", 0);
 }
 
 async function parseErrorResponse(response: Response, url: string): Promise<MireloError> {
@@ -51,11 +53,69 @@ function classifyCaughtError(e: unknown): MireloError | null {
   return null;
 }
 
+/** What one attempt came to: the body, or a failure worth another attempt. */
+type Attempt<T> = { ok: true; data: T } | { ok: false; error: MireloError };
+
+/**
+ * One attempt at a request. Throws what is never retried: a 4xx, the caller's abort, and an
+ * error that is not a transport failure.
+ */
+async function attemptRequest<T>(
+  config: HttpConfig,
+  request: { method: string; url: string; headers: Record<string, string>; body?: unknown },
+  signal: AbortSignal | undefined,
+): Promise<Attempt<T>> {
+  const { method, url, headers, body } = request;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), config.timeoutMs);
+  const onAbort = (): void => controller.abort();
+  signal?.addEventListener("abort", onAbort, { once: true });
+
+  try {
+    const response = await fetch(url, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      const err = await parseErrorResponse(response, url);
+      // `parseErrorResponse` swallows a body read the abort cut short.
+      if (signal?.aborted) throw abortedError();
+      // never retry 4xx — caller made a bad request
+      if (response.status >= 400 && response.status < 500) throw err;
+      return { ok: false, error: err };
+    }
+
+    return { ok: true, data: (await response.json()) as T };
+  } catch (e) {
+    clearTimeout(timeoutId);
+    if (e instanceof MireloError) throw e;
+    // The caller's abort and our own timeout both arrive as an `AbortError`; only the signal
+    // tells them apart.
+    if (signal?.aborted) throw abortedError();
+
+    const classified = classifyCaughtError(e);
+    if (classified === null) throw e;
+    return { ok: false, error: classified };
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+  }
+}
+
+/**
+ * One request, retried on a 5xx or a transport failure. `signal` stops it at once, in flight or
+ * between attempts, with an `aborted` error; without one, only `config.timeoutMs` ends an attempt.
+ */
 export async function httpRequest<T>(
   config: HttpConfig,
   method: string,
   url: string,
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${config.apiKey}`,
@@ -69,43 +129,13 @@ export async function httpRequest<T>(
 
   for (let attempt = 0; attempt <= config.retries; attempt++) {
     if (attempt > 0) {
-      await sleep(config.backoffMs * Math.pow(2, attempt - 1));
+      await sleepUnlessAborted(config.backoffMs * Math.pow(2, attempt - 1), signal);
     }
+    if (signal?.aborted) throw abortedError();
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), config.timeoutMs);
-
-    try {
-      const response = await fetch(url, {
-        method,
-        headers,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        const err = await parseErrorResponse(response, url);
-        // never retry 4xx — caller made a bad request
-        if (response.status >= 400 && response.status < 500) throw err;
-        lastError = err;
-        continue;
-      }
-
-      return (await response.json()) as T;
-    } catch (e) {
-      clearTimeout(timeoutId);
-      if (e instanceof MireloError) throw e;
-
-      const classified = classifyCaughtError(e);
-      if (classified !== null) {
-        lastError = classified;
-        continue;
-      }
-
-      throw e;
-    }
+    const outcome = await attemptRequest<T>(config, { method, url, headers, body }, signal);
+    if (outcome.ok) return outcome.data;
+    lastError = outcome.error;
   }
 
   throw lastError;

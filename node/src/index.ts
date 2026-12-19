@@ -17,8 +17,8 @@ export type {
 
 export { resolveOperationBounds } from "./v3/bounds.js";
 export type { CountRange, MsRange, OperationBounds, OperationBoundsOptions } from "./v3/bounds.js";
-export { Collection } from "./v3/collection.js";
-export type { CreateOptions } from "./v3/collection.js";
+export { Collection, SfxCollection } from "./v3/collection.js";
+export type { CreateOptions, HeardRange, TakeOutcome } from "./v3/collection.js";
 export { isConcurrencyLimit, MireloResponseError } from "./v3/errors.js";
 export { JobHandle } from "./v3/jobs.js";
 export type { PollOptions, WaitOptions } from "./v3/jobs.js";
