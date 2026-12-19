@@ -1,8 +1,8 @@
 # Mirelo SDK
 
-Official SDKs for the [Mirelo](https://mirelo.ai) API — generate sound effects from text or video using AI.
+Official SDKs for the [Mirelo](https://mirelo.dev) API — generate sound effects from text or video using AI.
 
-Get an API key at [mirelo.ai](https://mirelo.ai).
+Get an API key at [mirelo.dev](https://mirelo.dev).
 
 ## Packages
 
@@ -101,8 +101,8 @@ with MireloClient("sk-your-key") as client:
 
 - Full Node.js SDK docs: [node/README.md](node/README.md)
 - Full Python SDK docs: [python/README.md](python/README.md)
-- API reference: [api.mirelo.ai/docs](https://api.mirelo.ai/docs)
+- API reference: [mirelo.dev/api-docs](https://mirelo.dev/api-docs)
 
 ## License
 
-MIT — [Mirelo AI GmbH](https://mirelo.ai)
+MIT — [Mirelo AI GmbH](https://mirelo.dev)
